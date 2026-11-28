@@ -20,6 +20,20 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+
+    // "lead" | "developer".
+    // Intentionally has no schema default: accounts created before roles
+    // existed have no value and are resolved to "lead" by resolveRole().
+    role: {
+      type: String,
+      enum: ["lead", "developer"],
+    },
+
+    // Personal colour (#rrggbb) shown on issues assigned to this user.
+    color: {
+      type: String,
+      match: /^#[0-9a-fA-F]{6}$/,
+    },
   },
   {
     timestamps: true,

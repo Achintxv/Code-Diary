@@ -1,188 +1,123 @@
-import { NextResponse } from "next/server";
-
 import { connectDB } from "@/lib/db";
-import Project from "@/models/project";
 import Issue from "@/models/issue";
 import { getCurrentUser } from "@/lib/auth";
+import { getProjectAccess } from "@/lib/access";
+import { serializeProject } from "@/lib/serializers";
+import { sanitizeNodes } from "@/lib/tree";
+import { PROJECT_KEY_PATTERN, sanitizeTechStack } from "@/lib/validation";
+import { ok, fail, unauthorized, forbidden, notFound } from "@/lib/http";
 
-// GET ONE PROJECT
+// GET ONE PROJECT (lead or member)
 export async function GET(request, { params }) {
   try {
     await connectDB();
 
     const user = await getCurrentUser(request);
-
-    if (!user) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Unauthorized",
-        },
-        { status: 401 }
-      );
-    }
+    if (!user) return unauthorized();
 
     const { id } = await params;
 
-    const project = await Project.findOne({
-      _id: id,
-      ownerId: user._id,
-    });
+    const access = await getProjectAccess(id, user);
+    if (!access) return notFound("Project not found");
 
-    if (!project) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Project not found",
-        },
-        { status: 404 }
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      project,
-    });
+    return ok({ project: await serializeProject(access.project, user) });
   } catch (error) {
     console.error("Get project error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to fetch project",
-      },
-      { status: 500 }
-    );
+    return fail("Failed to fetch project", 500);
   }
 }
 
-// UPDATE PROJECT
+// UPDATE PROJECT - name, key, description, tech stack and structure tree.
+// Lead only.
 export async function PATCH(request, { params }) {
   try {
     await connectDB();
 
     const user = await getCurrentUser(request);
-
-    if (!user) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Unauthorized",
-        },
-        { status: 401 }
-      );
-    }
+    if (!user) return unauthorized();
 
     const { id } = await params;
 
+    const access = await getProjectAccess(id, user);
+    if (!access) return notFound("Project not found");
+
+    if (!access.isLead) {
+      return forbidden("Only the team lead can change project details");
+    }
+
+    const { project } = access;
     const body = await request.json();
 
-    const updateData = {};
-
     if (body.name !== undefined) {
-      updateData.name = body.name.trim();
+      const name = String(body.name).trim();
+      if (!name) return fail("Project name cannot be empty");
+      project.name = name;
     }
 
     if (body.description !== undefined) {
-      updateData.description = body.description.trim();
+      project.description = String(body.description).trim();
     }
 
     if (body.key !== undefined) {
-      updateData.key = body.key.trim().toUpperCase();
-    }
-
-    const project = await Project.findOneAndUpdate(
-      {
-        _id: id,
-        ownerId: user._id,
-      },
-      updateData,
-      {
-        new: true,
-        runValidators: true,
+      const key = String(body.key).trim().toUpperCase();
+      if (!key || !PROJECT_KEY_PATTERN.test(key)) {
+        return fail(
+          "Project key can only contain letters, numbers, hyphens and underscores"
+        );
       }
-    );
-
-    if (!project) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Project not found",
-        },
-        { status: 404 }
-      );
+      project.key = key;
     }
 
-    return NextResponse.json({
-      success: true,
+    if (body.techStack !== undefined) {
+      project.techStack = sanitizeTechStack(body.techStack);
+    }
+
+    if (body.treeNodes !== undefined) {
+      project.treeNodes = sanitizeNodes(body.treeNodes);
+    }
+
+    try {
+      await project.save();
+    } catch (error) {
+      if (error?.code === 11000) {
+        return fail("You already have a project with this key", 409);
+      }
+      throw error;
+    }
+
+    return ok({
       message: "Project updated successfully",
-      project,
+      project: await serializeProject(project, user),
     });
   } catch (error) {
     console.error("Update project error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to update project",
-      },
-      { status: 500 }
-    );
+    return fail("Failed to update project", 500);
   }
 }
 
-// DELETE PROJECT
+// DELETE PROJECT (lead only)
 export async function DELETE(request, { params }) {
   try {
     await connectDB();
 
     const user = await getCurrentUser(request);
-
-    if (!user) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Unauthorized",
-        },
-        { status: 401 }
-      );
-    }
+    if (!user) return unauthorized();
 
     const { id } = await params;
 
-    const project = await Project.findOneAndDelete({
-      _id: id,
-      ownerId: user._id,
-    });
+    const access = await getProjectAccess(id, user);
+    if (!access) return notFound("Project not found");
 
-    if (!project) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Project not found",
-        },
-        { status: 404 }
-      );
+    if (!access.isLead) {
+      return forbidden("Only the team lead can delete a project");
     }
 
-    // Delete all issues belonging to this project.
-    await Issue.deleteMany({
-      projectId: id,
-    });
+    await access.project.deleteOne();
+    await Issue.deleteMany({ projectId: access.project._id });
 
-    return NextResponse.json({
-      success: true,
-      message: "Project and its issues deleted successfully",
-    });
+    return ok({ message: "Project and its issues deleted successfully" });
   } catch (error) {
     console.error("Delete project error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to delete project",
-      },
-      { status: 500 }
-    );
+    return fail("Failed to delete project", 500);
   }
 }

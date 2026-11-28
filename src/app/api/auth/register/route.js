@@ -3,6 +3,8 @@ import bcrypt from "bcryptjs";
 
 import { connectDB } from "@/lib/db";
 import User from "@/models/user";
+import { ROLES, COLOR_PALETTE } from "@/lib/roles";
+import { selfUser } from "@/lib/serializers";
 
 export async function POST(request) {
   try {
@@ -13,6 +15,8 @@ export async function POST(request) {
     const name = body.name?.trim();
     const email = body.email?.trim().toLowerCase();
     const password = body.password;
+    const role =
+      body.role === ROLES.LEAD ? ROLES.LEAD : ROLES.DEVELOPER;
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -52,17 +56,15 @@ export async function POST(request) {
       name,
       email,
       password: hashedPassword,
+      role,
+      color: COLOR_PALETTE[Math.floor(Math.random() * COLOR_PALETTE.length)],
     });
 
     return NextResponse.json(
       {
         success: true,
         message: "Account created successfully",
-        user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-        },
+        user: selfUser(user),
       },
       { status: 201 }
     );

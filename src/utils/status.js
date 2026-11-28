@@ -11,7 +11,10 @@ export const matchesStatus = (issueStatus, targetType) => {
     return s === "open" || s === "todo" || s === "backlog";
   }
   if (targetType === "IN-PROGRESS") {
-    return s === "inprogress" || s === "doing" || s === "inreview";
+    return s === "inprogress" || s === "doing";
+  }
+  if (targetType === "IN-REVIEW") {
+    return s === "inreview" || s === "review";
   }
   if (targetType === "CLOSED") {
     return s === "closed" || s === "done" || s === "completed" || s === "resolved";

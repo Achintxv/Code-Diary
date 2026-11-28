@@ -1,13 +1,15 @@
-import { NextResponse } from "next/server";
-
 import { connectDB } from "@/lib/db";
 import Issue from "@/models/issue";
-import Project from "@/models/project";
 import { getCurrentUser } from "@/lib/auth";
+import { getProjectAccess } from "@/lib/access";
+import { ISSUE_USER_FIELDS, serializeIssue } from "@/lib/serializers";
+import { issueView, parseCoreFields } from "@/lib/issues";
+import { ok, fail, unauthorized, forbidden, notFound } from "@/lib/http";
 
 // =====================================================
 // GET ISSUES
 // /api/issue?projectId=PROJECT_ID
+// Everyone on the project team sees every issue.
 // =====================================================
 
 export async function GET(request) {
@@ -15,75 +17,29 @@ export async function GET(request) {
     await connectDB();
 
     const user = await getCurrentUser(request);
+    if (!user) return unauthorized();
 
-    if (!user) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Unauthorized",
-        },
-        { status: 401 }
-      );
-    }
+    const projectId = new URL(request.url).searchParams.get("projectId");
 
-    const { searchParams } = new URL(request.url);
+    if (!projectId) return fail("projectId is required");
 
-    const projectId = searchParams.get("projectId");
+    const access = await getProjectAccess(projectId, user);
+    if (!access) return notFound("Project not found");
 
-    if (!projectId) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "projectId is required",
-        },
-        { status: 400 }
-      );
-    }
-
-    // Make sure the project belongs to the logged-in user.
-    const project = await Project.findOne({
-      _id: projectId,
-      ownerId: user._id,
-    });
-
-    if (!project) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Project not found",
-        },
-        { status: 404 }
-      );
-    }
-
-    const issues = await Issue.find({
-      projectId: project._id,
-    })
-      .sort({
-        createdAt: -1,
-      })
+    const issues = await Issue.find({ projectId: access.project._id })
+      .sort({ createdAt: -1 })
+      .populate("assigneeId", ISSUE_USER_FIELDS)
       .lean();
 
-    return NextResponse.json({
-      success: true,
-      issues,
-    });
+    return ok({ issues: issues.map(serializeIssue) });
   } catch (error) {
     console.error("Get issues error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to fetch issues",
-      },
-      { status: 500 }
-    );
+    return fail("Failed to fetch issues", 500);
   }
 }
 
 // =====================================================
-// CREATE ISSUE
-// /api/issue
+// CREATE ISSUE (team lead only)
 // =====================================================
 
 export async function POST(request) {
@@ -91,87 +47,41 @@ export async function POST(request) {
     await connectDB();
 
     const user = await getCurrentUser(request);
-
-    if (!user) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Unauthorized",
-        },
-        { status: 401 }
-      );
-    }
+    if (!user) return unauthorized();
 
     const body = await request.json();
 
-    const title = body.title?.trim();
-    const description = body.description?.trim() || "";
-    const status = body.status || "open";
-    const priority = body.priority || "medium";
-    const projectId = body.projectId;
+    if (!body.projectId) return fail("projectId is required");
+    if (!body.title?.trim()) return fail("Issue title is required");
 
-    if (!title) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Issue title is required",
-        },
-        { status: 400 }
-      );
+    const access = await getProjectAccess(body.projectId, user);
+    if (!access) return notFound("Project not found");
+
+    if (!access.isLead) {
+      return forbidden("Only the team lead can create issues");
     }
 
-    if (!projectId) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "projectId is required",
-        },
-        { status: 400 }
-      );
-    }
-
-    // Verify project ownership.
-    const project = await Project.findOne({
-      _id: projectId,
-      ownerId: user._id,
-    });
-
-    if (!project) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Project not found",
-        },
-        { status: 404 }
-      );
-    }
+    const { data, error } = parseCoreFields(
+      { ...body, status: "open" },
+      access.project
+    );
+    if (error) return fail(error);
 
     const issue = await Issue.create({
-      title,
-      description,
-      status,
-      priority,
-      projectId: project._id,
+      ...data,
+      projectId: access.project._id,
       createdBy: user._id,
     });
 
-    return NextResponse.json(
+    return ok(
       {
-        success: true,
         message: "Issue created successfully",
-        issue,
+        issue: await issueView(issue._id),
       },
-      { status: 201 }
+      201
     );
   } catch (error) {
     console.error("Create issue error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to create issue",
-      },
-      { status: 500 }
-    );
+    return fail("Failed to create issue", 500);
   }
 }

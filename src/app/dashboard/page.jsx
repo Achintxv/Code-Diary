@@ -12,8 +12,11 @@ export default async function DashboardPage() {
   return (
     <DashboardShell
       user={{
+        id: String(user._id),
         name: user.name,
         email: user.email,
+        role: user.role,
+        color: user.color,
       }}
     />
   );

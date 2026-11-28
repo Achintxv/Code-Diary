@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 import { connectDB } from "@/lib/db";
 import User from "@/models/user";
+import { resolveColor, resolveRole } from "@/lib/roles";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -79,5 +80,14 @@ async function getUserFromToken(token) {
     .select("-password")
     .lean();
 
-  return user;
+  if (!user) {
+    return null;
+  }
+
+  // Accounts that predate roles / colours get sensible values.
+  return {
+    ...user,
+    role: resolveRole(user),
+    color: resolveColor(user),
+  };
 }

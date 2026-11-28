@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, Eye } from "lucide-react";
 import { normalizeStatus } from "@/utils/status";
 
 export default function StatusBadge({ status }) {
@@ -13,7 +13,16 @@ export default function StatusBadge({ status }) {
     );
   }
 
-  if (str === "inprogress" || str === "doing" || str === "inreview") {
+  if (str === "inreview" || str === "review") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/10 border border-violet-500/20 px-2.5 py-0.5 text-[11px] font-medium text-violet-300">
+        <Eye size={12} />
+        In Review
+      </span>
+    );
+  }
+
+  if (str === "inprogress" || str === "doing") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 px-2.5 py-0.5 text-[11px] font-medium text-blue-400">
         <Clock size={12} />

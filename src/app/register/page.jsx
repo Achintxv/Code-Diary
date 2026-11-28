@@ -10,6 +10,7 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState("developer");
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -36,13 +37,14 @@ export default function RegisterPage() {
           name,
           email,
           password,
+          role,
         }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || "Registration failed");
+        throw new Error(data.message || data.error || "Registration failed");
       }
 
       router.push("/login");
@@ -72,6 +74,46 @@ export default function RegisterPage() {
           onSubmit={handleSubmit}
           className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 flex flex-col gap-5"
         >
+
+          <div className="flex flex-col gap-2">
+            <label className="text-white font-medium">
+              I am a
+            </label>
+
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                {
+                  value: "developer",
+                  title: "Software Developer",
+                  hint: "Work on issues your lead assigns to you",
+                },
+                {
+                  value: "lead",
+                  title: "Team Lead",
+                  hint: "Create projects, assign work, review fixes",
+                },
+              ].map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setRole(option.value)}
+                  aria-pressed={role === option.value}
+                  className={`rounded-md border p-3 text-left transition ${
+                    role === option.value
+                      ? "border-blue-500 bg-blue-500/10"
+                      : "border-zinc-700 bg-zinc-800 hover:border-zinc-600"
+                  }`}
+                >
+                  <span className="block text-sm font-medium text-white">
+                    {option.title}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-zinc-400">
+                    {option.hint}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="flex flex-col gap-2">
             <label className="text-white font-medium">

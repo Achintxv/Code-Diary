@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/db";
 import User from "@/models/user";
 import { createToken } from "@/lib/auth";
+import { selfUser } from "@/lib/serializers";
 
 export async function POST(request) {
   try {
@@ -56,11 +57,7 @@ export async function POST(request) {
     const response = NextResponse.json({
       success: true,
       message: "Login successful",
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-      },
+      user: selfUser(user),
     });
 
     response.cookies.set("token", token, {

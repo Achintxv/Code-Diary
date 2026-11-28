@@ -1,9 +1,15 @@
-import { NextResponse } from "next/server";
-
 import { connectDB } from "@/lib/db";
 import Issue from "@/models/issue";
-import Project from "@/models/project";
 import { getCurrentUser } from "@/lib/auth";
+import { getIssuePermissions } from "@/lib/permissions";
+import {
+  CORE_FIELD_KEYS,
+  applyStatusSideEffects,
+  getIssueWithAccess,
+  issueView,
+  parseCoreFields,
+} from "@/lib/issues";
+import { ok, fail, unauthorized, forbidden, notFound } from "@/lib/http";
 
 // =====================================================
 // GET SINGLE ISSUE
@@ -14,66 +20,27 @@ export async function GET(request, { params }) {
     await connectDB();
 
     const user = await getCurrentUser(request);
-
-    if (!user) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Unauthorized",
-        },
-        { status: 401 }
-      );
-    }
+    if (!user) return unauthorized();
 
     const { id } = await params;
 
-    const issue = await Issue.findById(id);
+    const found = await getIssueWithAccess(id, user);
+    if (!found) return notFound("Issue not found");
 
-    if (!issue) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Issue not found",
-        },
-        { status: 404 }
-      );
-    }
-
-    // Verify that the issue's project belongs to the user.
-    const project = await Project.findOne({
-      _id: issue.projectId,
-      ownerId: user._id,
-    });
-
-    if (!project) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Issue not found",
-        },
-        { status: 404 }
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      issue,
-    });
+    return ok({ issue: await issueView(found.issue._id) });
   } catch (error) {
     console.error("Get issue error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to fetch issue",
-      },
-      { status: 500 }
-    );
+    return fail("Failed to fetch issue", 500);
   }
 }
 
 // =====================================================
 // UPDATE ISSUE
+//
+// Lead:    any field (title, description, priority, status, file, assignee,
+//          solution, lessonLearned).
+// Member:  only `solution` and `lessonLearned`, and only on issues assigned
+//          to them that haven't been submitted for review yet.
 // =====================================================
 
 export async function PATCH(request, { params }) {
@@ -81,87 +48,79 @@ export async function PATCH(request, { params }) {
     await connectDB();
 
     const user = await getCurrentUser(request);
-
-    if (!user) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Unauthorized",
-        },
-        { status: 401 }
-      );
-    }
+    if (!user) return unauthorized();
 
     const { id } = await params;
 
-    const issue = await Issue.findById(id);
+    const found = await getIssueWithAccess(id, user);
+    if (!found) return notFound("Issue not found");
 
-    if (!issue) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Issue not found",
-        },
-        { status: 404 }
-      );
-    }
-
-    // Verify ownership through project.
-    const project = await Project.findOne({
-      _id: issue.projectId,
-      ownerId: user._id,
-    });
-
-    if (!project) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Issue not found",
-        },
-        { status: 404 }
-      );
-    }
-
+    const { issue, project, isLead } = found;
     const body = await request.json();
 
-    if (body.title !== undefined) {
-      issue.title = body.title.trim();
+    const perms = getIssuePermissions({
+      isLead,
+      userId: user._id,
+      issue,
+    });
+
+    const touchesCore = CORE_FIELD_KEYS.some((key) => body[key] !== undefined);
+    const touchesWriteup =
+      body.solution !== undefined || body.lessonLearned !== undefined;
+
+    if (touchesCore && !perms.canEditCore) {
+      return forbidden(
+        "Only the team lead can change the title, description, status, priority, file or assignee"
+      );
     }
 
-    if (body.description !== undefined) {
-      issue.description = body.description.trim();
+    if (touchesWriteup && !perms.canEditWriteup) {
+      return forbidden(
+        issue.assigneeId && !perms.isAssignee
+          ? "Only the assigned developer can edit the solution"
+          : "This issue can't be edited right now"
+      );
     }
 
-    if (body.status !== undefined) {
-      issue.status = body.status;
+    if (touchesCore) {
+      const { data, error } = parseCoreFields(body, project);
+      if (error) return fail(error);
+
+      const { status, ...rest } = data;
+      Object.assign(issue, rest);
+
+      if (status !== undefined) {
+        applyStatusSideEffects(issue, status, user._id);
+      }
     }
 
-    if (body.priority !== undefined) {
-      issue.priority = body.priority;
+    if (body.solution !== undefined) {
+      issue.solution = String(body.solution).trim();
+    }
+
+    if (body.lessonLearned !== undefined) {
+      issue.lessonLearned = String(body.lessonLearned).trim();
+    }
+
+    // A member writing up their solution means they've started working.
+    if (!isLead && touchesWriteup && issue.status === "open") {
+      issue.status = "in-progress";
     }
 
     await issue.save();
 
-    return NextResponse.json({
-      success: true,
+    return ok({
       message: "Issue updated successfully",
-      issue,
+      issue: await issueView(issue._id),
     });
   } catch (error) {
     console.error("Update issue error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to update issue",
-      },
-      { status: 500 }
-    );
+    return fail("Failed to update issue", 500);
   }
 }
 
 // =====================================================
-// DELETE ISSUE
+// DELETE ISSUE (team lead only)
 // =====================================================
 
 export async function DELETE(request, { params }) {
@@ -169,62 +128,22 @@ export async function DELETE(request, { params }) {
     await connectDB();
 
     const user = await getCurrentUser(request);
-
-    if (!user) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Unauthorized",
-        },
-        { status: 401 }
-      );
-    }
+    if (!user) return unauthorized();
 
     const { id } = await params;
 
-    const issue = await Issue.findById(id);
+    const found = await getIssueWithAccess(id, user);
+    if (!found) return notFound("Issue not found");
 
-    if (!issue) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Issue not found",
-        },
-        { status: 404 }
-      );
+    if (!found.isLead) {
+      return forbidden("Only the team lead can delete issues");
     }
 
-    // Verify ownership through project.
-    const project = await Project.findOne({
-      _id: issue.projectId,
-      ownerId: user._id,
-    });
+    await Issue.findByIdAndDelete(found.issue._id);
 
-    if (!project) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Issue not found",
-        },
-        { status: 404 }
-      );
-    }
-
-    await Issue.findByIdAndDelete(id);
-
-    return NextResponse.json({
-      success: true,
-      message: "Issue deleted successfully",
-    });
+    return ok({ message: "Issue deleted successfully" });
   } catch (error) {
     console.error("Delete issue error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to delete issue",
-      },
-      { status: 500 }
-    );
+    return fail("Failed to delete issue", 500);
   }
 }

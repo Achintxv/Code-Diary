@@ -1,176 +1,192 @@
-# 🚀 Code Diary — Project Management Dashboard
+# 📔 Code Diary
 
-### ✨ A Modern, High-Performance Full-Stack Issue & Task Management App
+**A team bug & issue tracker for software projects.** Log the problems you hit while building, record how you solved them and what you learned, and see exactly which files are hurting on an interactive project-structure diagram.
 
-Built with **Next.js (App Router)**, **React**, **Tailwind CSS**, **MongoDB**, and **Lucide React**.
-
-![Status](https://img.shields.io/badge/Status-Complete-success?style=for-the-badge)
-![Next.js](https://img.shields.io/badge/Next.js-App_Router-black?style=for-the-badge&logo=next.js)
-![React](https://img.shields.io/badge/React-19-blue?style=for-the-badge&logo=react)
-![TailwindCSS](https://img.shields.io/badge/TailwindCSS-Framework-38BDF8?style=for-the-badge&logo=tailwind-css)
-![MongoDB](https://img.shields.io/badge/MongoDB-Database-47A248?style=for-the-badge&logo=mongodb)
+Built with **Next.js 16 (App Router)**, **React 19**, **MongoDB / Mongoose** and **Tailwind CSS 4**.
 
 ---
 
-## 🌌 About The Project
+## ✨ Features
 
-This is a **full-stack issue tracking dashboard** designed to give teams and developers clear visibility into project progress, task metrics, and status workflows.
-
-The project focuses on:
-
-- ✨ **Clean Presentational Architecture**
-- ⚡ **Optimized Data Flow & State Management**
-- 🎨 **Modern Dark Glassmorphism UI**
-- 🛡️ **Protected Dynamic API Routes**
-- 🧠 **Robust Status Normalization Engine**
-- 🚀 **Zero Layout Shift Performance**
-
----
-
-## 🖼️ Features
-
-### 📊 Real-Time Metrics & Progress Tracking
-
-- Auto-calculated issue distribution progress bar
-- Dynamic state counters for `Open`, `In-Progress`, and `Closed` tasks
-- Real-time percentage completion rates
-- Status normalization engine handling workflow aliases (`todo`, `backlog`, `doing`, `inreview`, `done`, `resolved`)
-
-### 🎭 Full CRUD Operations & Workflows
-
-- Unified issue creation and editing modal (`IssueModal`)
-- Safe item deletion with event isolation (`stopPropagation`)
-- Interactive issue filtering (`All`, `Open`, `In Progress`, `Closed`)
-- Responsive status badges with custom color indicators
-
-### 🔒 Secure Backend Architecture
-
-- Next.js App Router dynamic endpoints (`/api/issue/[id]`)
-- Session authentication validation via `getCurrentUser`
-- Project-level authorization checks on all `PATCH`, `GET`, and `DELETE` requests
-
-### 📱 Responsive UI
-
-Optimized for:
-
-- 📲 Tablets
-- 💻 Laptops
-- 🖥️ Large Screens
+- 👥 **Role-based teams** - a *Lead* runs the project; *Software Developers* work on what is assigned to them
+- 📝 **Issues with three sections** - problem description, solution approach, lesson learned
+- ✅ **Review workflow** - developers submit fixes, the lead approves (closes) or sends them back with a note
+- 🌳 **Project structure diagram** (GitDiagram-style) - pan, zoom, collapse folders; files with issues get a notification badge and a popup listing them
+- 🎨 **Personal colours** - every user picks a colour, shown on the issues assigned to them
+- 🧰 **Tech stack per project** - editable chips, shown in the sidebar and project header
+- ✏️ **Edit projects in place** - pencil icon next to each project name
+- 📁 **Hideable sidebar** - button in the header or `Ctrl/Cmd + B`; remembered between visits
+- 📊 **Live status metrics** - Open, In Progress, In Review, Closed and a distribution bar
 
 ---
 
-## 🛠️ Tech Stack
+## 🔐 Roles & permissions
 
-### ⚛️ Frontend
+Choose a role when you register. The navbar shows **Lead** or **Software Developer** under your name.
 
-- **Next.js (App Router)**
-- **React**
-- **Tailwind CSS**
-- **JavaScript (ES6+)**
+| Action | Lead | Developer |
+|---|:-:|:-:|
+| Create projects | ✅ | ❌ |
+| Edit project name, key, description, **tech stack** | ✅ | ❌ |
+| Delete a project | ✅ | ❌ |
+| Add / remove team members (by email) | ✅ | ❌ |
+| Edit the project structure tree | ✅ | ❌ |
+| Create, delete and **assign** issues | ✅ | ❌ |
+| Edit issue **title & description** | ✅ | ❌ (read-only) |
+| Edit **solution approach** & **lesson learned** | ✅ | ✅ on issues assigned to them, until submitted |
+| Submit an issue for review | - | ✅ (assignee) |
+| Approve / request changes / reopen | ✅ | ❌ |
+| View all issues, the team and the diagram | ✅ | ✅ |
+| Pick their own colour | ✅ | ✅ |
 
-### 🎨 UI & Icons
+Every rule is enforced **on the server** (`src/lib/permissions.js` + the API routes), not just hidden in the UI.
 
-- **Lucide React**
-- **Glassmorphism & Custom Utility Classes**
+### Issue workflow
 
-### 🗄️ Backend & Database
-
-- **Next.js Server Route Handlers**
-- **MongoDB & Mongoose ODM**
-- **Custom Auth Session Middleware**
-
----
-
-## ⚡ Installation
-
-### 1️⃣ Clone the Repository
-
-```bash
-git clone [https://github.com/Achintxv/issue-tracker.git](https://github.com/Achintxv/issue-tracker.git)
+```
+open ──start──▶ in-progress ──submit──▶ in-review ──approve──▶ closed
+                    ▲                        │
+                    └── request changes ─────┘  (lead, note required)
+                    ▲                        │
+                    └──── withdraw ──────────┘  (assignee)
 ```
 
-### 2️⃣ Navigate to the Project Folder
+- A developer's first save on an open issue moves it to **In Progress** automatically.
+- **Submit for review** requires a written solution approach.
+- The lead can also set any status directly from the edit form, and **Reopen** a closed issue.
+- Removing a developer from a project unassigns their unfinished issues (closed ones keep their credit).
 
-```bash
-cd issue-tracker
+---
+
+## 🌳 Project structure diagram
+
+Open a project and switch to the **Structure** tab.
+
+- **Hover** a file with a badge to see its issues; **click** it to pin the popup; click an issue in the popup to open it.
+- Badge colours: 🔴 unresolved high/critical, 🟠 unresolved, 🟢 everything in that file is resolved.
+- **Collapsed folders** show the combined badge of everything inside them.
+- Drag to pan, scroll to zoom, *Fit* re-centres, *Expand all / Collapse* fold the tree.
+- Dashed boxes are files that issues point at but that are **not in the saved tree yet**; the editor offers to add them.
+
+### Building the tree (lead)
+
+Click **Edit structure**, then either add files/folders by hand (hover a row for the actions) or hit **Paste** and drop in any of:
+
+```text
+src/app/page.js            # one path per line (trailing / = folder)
+src/lib/db.js
+```
+```text
+src                        # indented outline
+  app
+    page.js
+```
+```text
+├── src                    # output of the `tree` command
+│   └── app
+│       └── page.js
+└── package.json
 ```
 
-### 3️⃣ Configure Environment Variables
+Press **Save structure** when done.
 
-Create a `.env` file in the root directory:
+### Linking issues to files
 
-```env
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret
-```
+Each issue has a **File** field (e.g. `src/app/page.js`; the field autocompletes from the tree). Matching is case-insensitive and tolerant: `page.js` or `app/page.js` match `src/app/page.js` as long as only one file in the tree ends that way. Otherwise the issue appears on a dashed node at the exact path you typed.
 
-### 4️⃣ Install Dependencies
+---
+
+## 🛠 Tech Stack
+
+Next.js 16 · React 19 · MongoDB + Mongoose 9 · Tailwind CSS 4 · JWT (httpOnly cookie) + bcrypt · lucide-react
+
+---
+
+## 🚀 Getting Started
 
 ```bash
 npm install
-```
-
-### 5️⃣ Run the Development Server
-
-```bash
+cp .env.example .env.local     # then fill in the values
 npm run dev
 ```
 
+| Variable | Purpose |
+|---|---|
+| `MONGO_URI` | MongoDB connection string |
+| `JWT_SECRET` | Secret for signing login tokens |
+
+### First run
+
+1. Register an account as **Team Lead** and create a project (name, key, tech stack).
+2. Have each teammate register as **Software Developer**.
+3. In the project, open **Team** and add them by their registration email.
+4. Create issues, assign them, and fill in the **Structure** tab.
+
+### Upgrading from the single-user version
+
+No migration needed. Existing accounts have no role, so they are treated as **Lead**; existing projects and issues keep working (new fields default to empty). Existing issues simply have no file, assignee or solution yet.
+
 ---
 
-## 📦 Dependencies Used
+## 🗂 Project Structure
 
-Install core dependencies:
-
-```bash
-npm install lucide-react
-npm install mongoose
-npm install jsonwebtoken
+```text
+src/
+├── app/
+│   ├── api/
+│   │   ├── auth/            register · login · logout · me (GET, PATCH colour)
+│   │   ├── project/         list/create · [id] get/update/delete · [id]/members
+│   │   └── issue/           list/create · [id] get/update/delete · [id]/review
+│   ├── dashboard/  login/  register/
+├── components/
+│   ├── dashboard/           DashboardShell (sidebar toggle) · ProjectView
+│   ├── tree/                ProjectTree · TreeDiagram · TreeEditor
+│   ├── IssueModal · IssueList · ProjectModal · TeamModal
+│   └── ProfileMenu · Avatar · AssigneeChip · TechStackInput · TechBadges
+├── lib/
+│   ├── permissions.js       who may do what to an issue (shared by API + UI)
+│   ├── roles.js             role labels, colour palette helpers
+│   ├── tree.js              path parsing, issue matching, layout, edit ops
+│   ├── access.js            project membership checks
+│   ├── serializers.js · issues.js · validation.js · http.js · auth.js · db.js
+└── models/                  user · project · issue
 ```
 
 ---
 
-## 🎨 Core Components
+## 🔌 API overview
 
-| Component | Description |
-| :--- | :--- |
-| `ProjectView` | Main dashboard container, metrics calculator, and API orchestrator |
-| `IssueList` | Presentational task list component with status filtering & row deletion |
-| `IssueModal` | Reusable modal dialog handling issue creation and updates |
-| `StatusBadge` | Visual indicator tag utilizing status normalization logic |
-| `status.js` | Utility script normalizing status aliases to maintain UI consistency |
-
----
-
-## 🔌 API Reference
-
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/issue?project={id}` | Fetches all issues belonging to a specific project |
-| `GET` | `/api/issue/[id]` | Fetches single issue details after authorization check |
-| `POST` | `/api/issue` | Creates a new issue tied to the active project |
-| `PATCH` | `/api/issue/[id]` | Updates title, description, status, or priority |
-| `DELETE` | `/api/issue/[id]` | Permanently removes an issue |
+| Method & route | Who | Notes |
+|---|---|---|
+| `POST /api/auth/register` | anyone | body: `name, email, password, role` |
+| `PATCH /api/auth/me` | signed in | `{ color: "#3b82f6" }` |
+| `GET /api/project` | signed in | projects you lead or belong to |
+| `POST /api/project` | lead | `name, key, description, techStack` |
+| `PATCH /api/project/:id` | project lead | also `treeNodes` |
+| `POST /api/project/:id/members` | project lead | `{ email }` |
+| `DELETE /api/project/:id/members?userId=` | project lead | |
+| `GET /api/issue?projectId=` | team | |
+| `POST /api/issue` | project lead | `title, description, priority, filePath, assigneeId` |
+| `PATCH /api/issue/:id` | lead: all fields · assignee: `solution`, `lessonLearned` | |
+| `POST /api/issue/:id/review` | see workflow | `action`: `start`, `submit`, `withdraw`, `approve`, `request-changes`, `reopen` |
 
 ---
 
-## 🌟 Performance Optimizations
+## 📌 Good to know
 
-✅ **Zero Layout Shift:** Static paddings (`px-3`) on interactive rows prevent dynamic layout jumps on hover.  
-✅ **Event Isolation:** Handled `e.stopPropagation()` on row action triggers to prevent unwanted modal popups.  
-✅ **Container / Presentational Pattern:** API state isolated to parent orchestrator, keeping child views purely presentational.  
-✅ **Centralized Normalization:** Custom string cleaner prevents data mismatch bugs across diverse database records.  
-✅ **Server Authorization:** Verification of project ownership before executing database mutations.
+- Anyone can register as a Lead, so run this for a team you trust (or add an invite step before exposing it publicly).
+- Only accounts registered as *Software Developer* can be added as members.
+- Roles are per account; project membership is per project, so a developer can belong to many projects.
 
 ---
 
 ## 🔥 Future Improvements
 
-
-- 👤 **Member Assignment System:** Assign tasks to team members with visual user avatars
-- 🔍 **Global Search & Sorting:** Filter issues by priority, title search, or creation date
-- 💬 **Activity & Comment Threads:** Historical audit log and discussion threads per task
-- 🔔 **Real-Time Updates:** WebSockets / SSE integration for team session synchronization
+- 🔍 **Global search & sorting:** filter issues by priority, title search or date
+- 💬 **Activity & comment threads:** audit log and discussion per issue
+- 🔔 **Real-time updates:** WebSockets / SSE so the team sees changes instantly
+- ✉️ **Invite links** instead of adding members by email
+- 🧩 **Auto-import structure** from a GitHub repository
 
 ---
 
